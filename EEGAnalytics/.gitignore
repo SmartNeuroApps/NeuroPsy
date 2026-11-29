@@ -1,0 +1,23 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+.idea/
+.vscode/
+.ipynb_checkpoints/
+*.egg-info/
+build/
+dist/
+.env
+# generated analysis output, including bundled sample results
+/example_results/
+/clean_data_*/
+/Clean_Eeg_using_ICA/
+/attention_results/
+/cognitive_load_results/
+/all_tasks_results/
+/model_accuracy_summary.*
+/aggregate_correlation_output/
+/window_size_explainer_output/
+.pytest_cache/
