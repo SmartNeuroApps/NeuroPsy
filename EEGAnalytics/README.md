@@ -1,30 +1,30 @@
 # EEG Attention & Cognitive-Load Analysis
 
-Code and anonymized data accompanying **"A Software Architecture for EEG-Enabled Business Applications"** (EMOTIV EPOC, 14 channels, 128 Hz).
+Code and anonymized data for **"A Software Architecture for EEG-Enabled Business Applications"** (EMOTIV EPOC, 14 channels, 128 Hz).
 
-The pipeline cleans the EEG with ICA, computes power-band features (delta, theta, alpha, beta, gamma on 14 channels = 70 features), analyses their correlation with task performance, and predicts hit/miss with five models under leave-one-out evaluation.
-
-Everything runs locally. Nothing is downloaded and no server is contacted.
+The pipeline cleans the EEG with ICA, computes power-band features (5 bands x 14 channels = 70 features), correlates them with task performance, and predicts hit/miss with five models. It runs entirely on your machine: nothing is downloaded and no server is contacted.
 
 ## Quick start
 
 ```bash
-git clone <this-repo>
+git clone https://github.com/<your-username>/eeg-attention-cognitive-load.git
 cd eeg-attention-cognitive-load
-python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python run_analysis.py
 ```
 
-The script reads the data in `./data` (next to the script) and asks you:
+Python 3.10 or newer. The data ships in `data/`; no extra setup.
 
-1. **Which data to load**: attention, cognitive load, or both.
-2. **ICA cleaning**: run it (infomax + ICLabel; the cleaned data is cached in `clean_data_*/` and reused on later runs) or skip it.
-3. **Correlation analysis**: one experiment, all experiments pooled, both, or none.
-4. **Machine-learning models**: all at once, or any subset of Logistic Regression, Logistic + ANOVA, Linear Regression, Neural Network (3 architectures), HMM.
-5. **Thinking-window and phase analyses** (only offered when ICA is run).
+## What it asks you
 
-### Non-interactive use
+1. **Data**: attention, cognitive load, or both.
+2. **ICA cleaning**: run it (infomax + ICLabel; cached in `clean_data_*/` and reused next time) or skip it.
+3. **Correlation**: one experiment, all experiments pooled, both, or none.
+4. **Models**: all at once, or any subset of Logistic Regression, Logistic + ANOVA, Linear Regression, Neural Network, HMM.
+5. **Thinking-window and phase analyses**: only offered when ICA is run.
+
+### Without the menus
 
 ```bash
 python run_analysis.py --data both --ica run --correlation both --models all --nn 2 --phases no
@@ -38,52 +38,67 @@ python run_analysis.py --help
 | `--ica` | `run`, `skip` |
 | `--correlation` | `single`, `pooled`, `both`, `none` |
 | `--models` | `all`, `none`, or a comma list of `logistic,logistic_anova,linear,nn,hmm` |
-| `--nn` | `1`, `2`, `3` (network architecture) |
+| `--nn` | `1`, `2`, `3` (neural-network architecture) |
 | `--phases` | `yes`, `no` |
-| `--experiment` | experiment id for single-experiment plots |
+| `--experiment` | experiment id for the single-experiment plots |
+| `--data-dir` | data folder, if not `./data` |
 
-ICA and the neural network are the slow parts. A first run with ICA on all 27 + 27 recordings takes a while; later runs reuse the cache.
+ICA and the neural network are the slow parts. The first ICA run on all 54 recordings takes a while; later runs reuse the cache.
 
-## Data layout
+## Repository layout
 
 ```
-data/
-  participants.csv                 participant, task, experiment_id
-  pb_attention/        {id}-attention.json   {id}-pb.json
-  eeg_attention/       {id}-attention-eeg.json
-  pb_cognitive_load/   {id}-memory.json      {id}-pb.json
-  eeg_cognitive_load/  {id}-memory-eeg.json
+run_analysis.py                     entry point
+eeg_pipeline/                       the code, one class per job (see docs/ARCHITECTURE.md)
+tests/                              unit tests, no recordings needed
+data/                               anonymized recordings (see data/README.md)
+example_results/                    sample plots and CSVs
+docs/ARCHITECTURE.md                diagram, data flow, how to extend
+aggregate_correlation_analysis.py   pooled correlation across all experiments
+window_size_explainer.py            FFT window length vs. resolution
 ```
 
-- 27 attention recordings and 27 cognitive-load recordings.
-- Participants are labelled `BrainSoft Participant 1` to `27` per task, numbered by experiment id. All names were removed.
-- Attention experiment 178 and cognitive-load experiment 181 are excluded so both tasks have 27 recordings.
+Start with [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for how the pieces fit. Only `eeg_pipeline/cli.py` asks questions, so the rest can be used from a notebook:
+
+```python
+from eeg_pipeline.config import Config
+from eeg_pipeline.pipeline import RunOptions, AnalysisRunner
+
+config = Config(base_dir=".")
+options = RunOptions(kinds=["attention"], ids_by_kind={"attention": [149, 150, 154, 158]},
+                     use_ica=False, correlation="pooled", models=["logistic", "hmm"],
+                     architecture=None, phases=False, interactive=False)
+AnalysisRunner(config, options, choose_experiment=lambda ids, task: ids[0]).run()
+```
+
+Run the tests with `pip install -r requirements-dev.txt && pytest`.
 
 ## Outputs
 
-Plots and CSVs are written next to the script:
+Everything is written next to `run_analysis.py`:
 
-- `attention_results/` and `cognitive_load_results/`: per-experiment plots (output, match-time vs. attention, Pearson correlation, p-values, sensor heatmap), ICA component-exclusion and channel-effect plots, clean-vs-uncleaned model comparison, accuracy per experiment, and the thinking-window and phase CSVs.
-- `model_accuracy_summary.csv/.png`: cross-task summary, written when both tasks were run with models.
+| Folder or file | Contents |
+|---|---|
+| `attention_results/`, `cognitive_load_results/` | Per-experiment plots, correlation tables and figures, ICA diagnostics, clean-vs-uncleaned comparison, accuracy per experiment, thinking-window and phase CSVs |
+| `model_accuracy_summary.csv/.png` | Cross-task summary, when both tasks ran with models |
+| `clean_data_*/`, `Clean_Eeg_using_ICA/` | ICA cache (safe to delete to force a fresh ICA run) |
 
-Figures carry no in-figure titles; the title is in the file name.
-
-`example_results/` holds sample output for one experiment per task (attention 190, cognitive load 200). These figures come from an earlier run that grouped participants by name, so they are illustrative. Numbers from this release can differ.
+Figures have no in-figure titles; the title is in the file name. `example_results/` shows sample output for one experiment per task (attention 190, cognitive load 200). It comes from an earlier run that grouped participants by name, so treat it as illustrative; numbers from this release can differ.
 
 ## Extra scripts
 
-Both run after `run_analysis.py` has been run with ICA at least once (they read its caches) and need no prompts beyond the choices shown.
+Run these after `run_analysis.py` has run with ICA at least once. They read its caches.
 
-- `aggregate_correlation_analysis.py`: Pearson correlation of each power-band feature with hit/miss, pooled across all experiments of a task, for both tasks automatically. Writes a table, a correlation plot, a separate p-value plot and a feature-by-feature heatmap to `aggregate_correlation_output/`. Needs `clean_data_*/cleaned_power_bands.csv`.
-- `window_size_explainer.py`: shows how FFT window length (2000, 1000, 500, 250, 125 ms) trades frequency resolution against time resolution on one example trial. Asks for the task and an experiment id. Needs `Clean_Eeg_using_ICA/`. Writes to `window_size_explainer_output/`.
+- `python aggregate_correlation_analysis.py`: Pearson correlation of each feature with hit/miss, pooled over all experiments, for both tasks. Writes to `aggregate_correlation_output/`.
+- `python window_size_explainer.py`: how FFT window length (2000 to 125 ms) trades frequency against time resolution on one example trial. Writes to `window_size_explainer_output/`.
 
 ## Evaluation: please read
 
-Every model is evaluated leave-one-group-out. Each group is held out in turn; the scaler, ANOVA selector, linear threshold (Youden's J), HMM state mapping and neural network are fit on the remaining groups only. Reported accuracy and balanced accuracy pool the held-out predictions.
+Every model is evaluated leave-one-group-out. Each group is held out in turn; the scaler, ANOVA selector, linear threshold (Youden's J), HMM state mapping and neural network are fitted on the remaining groups only. Reported accuracy pools the held-out predictions.
 
-In this release the group is the **recording** (`BrainSoft Participant N`). Several recordings come from the same person, so this is **leave-one-recording-out**: the same person's other recordings stay in the training set. The anonymization removed the identity link, so a strict leave-one-person-out test cannot be reproduced from the released data. Expect results to differ from the paper's figures, and treat this as a more optimistic estimate than person-independent evaluation.
+In this release the group is the **recording** (`BrainSoft Participant N`). Several recordings come from the same person, so this is **leave-one-recording-out**: the same person's other recordings stay in the training set. The anonymization removed the identity link, so strict person-independent evaluation cannot be reproduced from the released data. Expect results to differ from the paper and treat them as more optimistic than a person-independent test.
 
-## Models
+## Models and preprocessing
 
 | Key | Model |
 |---|---|
@@ -91,18 +106,16 @@ In this release the group is the **recording** (`BrainSoft Participant N`). Seve
 | `logistic_anova` | Logistic Regression with ANOVA feature selection (k = 14) |
 | `linear` | Linear Regression, sigmoid output, Youden's J threshold |
 | `nn` | Neural Network (3 architectures) |
-| `hmm` | 2-state Gaussian HMM with majority-vote state-to-label mapping |
+| `hmm` | 2-state Gaussian HMM, majority-vote state-to-label mapping |
 
-## Preprocessing
-
-- Band-pass 1-45 Hz FIR and average reference.
+- Band-pass 1-45 Hz and average reference.
 - ICA: infomax, 10 components, ICLabel. Components not labelled "brain" or "other" are removed.
 - Power bands from a 256-sample FFT window (stride 16), averaged per trial.
 - Task times are rescaled to EEG time. The thinking window is [stimulus, click - 200 ms); the motor window is click +/- 200 ms.
 
-## Requirements
+## Data
 
-Python 3.10 or newer. See `requirements.txt` (numpy, pandas, scipy, scikit-learn, matplotlib, seaborn, mne, mne-icalabel, onnxruntime, hmmlearn, tensorflow). TensorFlow is optional; without it the Neural Network option is hidden.
+27 attention and 27 cognitive-load recordings, with names removed and participants labelled `BrainSoft Participant 1` to `27` per task. Attention experiment 178 and cognitive-load experiment 181 are excluded so both tasks have 27. Format details are in [`data/README.md`](data/README.md).
 
 ## Citation
 

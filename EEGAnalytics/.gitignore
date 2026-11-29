@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+# generated at run time (anchored to the repo root so example_results/ is kept)
+/clean_data_*/
+/Clean_Eeg_using_ICA/
+/attention_results/
+/cognitive_load_results/
+/all_tasks_results/
+/model_accuracy_summary.*
+/aggregate_correlation_output/
+/window_size_explainer_output/
+.pytest_cache/

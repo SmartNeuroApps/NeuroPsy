@@ -1,0 +1,5 @@
+* text=auto
+# Recordings are data, not source: keep them out of diffs and language statistics.
+data/**/*.json linguist-generated=true -diff
+data/participants.csv linguist-generated=true
+example_results/** linguist-generated=true

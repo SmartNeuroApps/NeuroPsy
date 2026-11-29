@@ -1,0 +1,23 @@
+[project]
+name = "eeg-attention-cognitive-load"
+version = "1.0.0"
+description = "EEG attention and cognitive-load analysis (EMOTIV EPOC) with ICA cleaning, correlation and leave-one-group-out models"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy", "pandas", "scipy", "scikit-learn", "matplotlib", "seaborn",
+    "mne", "mne-icalabel", "onnxruntime", "hmmlearn", "tensorflow",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+eeg-analysis = "eeg_pipeline.cli:main"
+
+[tool.setuptools]
+packages = ["eeg_pipeline"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
