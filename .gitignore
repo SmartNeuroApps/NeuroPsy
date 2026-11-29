@@ -13,6 +13,13 @@ model_accuracy_summary.*
 aggregate_correlation_output/
 window_size_explainer_output/
 
+# Keep the bundled EEG analytics examples visible despite the global output ignores.
+!/EEGAnalytics/example_results/
+!/EEGAnalytics/example_results/attention_results/
+!/EEGAnalytics/example_results/attention_results/**
+!/EEGAnalytics/example_results/cognitive_load_results/
+!/EEGAnalytics/example_results/cognitive_load_results/**
+
 /NeuroPsyApp/bin/
 /NeuroPsyApp/obj/
 /.vs/*
